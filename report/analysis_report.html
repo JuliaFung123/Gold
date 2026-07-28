@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>黃金 XAUUSD 交易虧損分析</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Microsoft YaHei", "Segoe UI", sans-serif; background: #f8fafc; color: #1e293b; line-height: 1.6; padding: 24px; max-width: 960px; margin: 0 auto; }
+  h1 { font-size: 1.6rem; margin-bottom: 4px; }
+  .subtitle { color: #64748b; font-size: 0.9rem; margin-bottom: 24px; }
+  h2 { font-size: 1.15rem; margin: 28px 0 12px; border-left: 4px solid #2563eb; padding-left: 10px; }
+  .card { background: #fff; border-radius: 10px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+  th { background: #f1f5f9; font-weight: 600; }
+  .pos { color: #16a34a; font-weight: 600; }
+  .neg { color: #dc2626; font-weight: 600; }
+  .chart-box { position: relative; height: 280px; margin: 12px 0; }
+  .chart-box.tall { height: 320px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+  .stat { background: #f1f5f9; border-radius: 8px; padding: 12px; text-align: center; }
+  .stat .val { font-size: 1.3rem; font-weight: 700; }
+  .stat .lbl { font-size: 0.75rem; color: #64748b; }
+  .reason { padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+  .reason:last-child { border: none; }
+  .tag { display: inline-block; font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; font-weight: 600; margin-right: 6px; }
+  .tag.red { background: #fee2e2; color: #b91c1c; }
+  .tag.orange { background: #ffedd5; color: #c2410c; }
+  .tag.yellow { background: #fef9c3; color: #a16207; }
+  .timeline { font-family: monospace; font-size: 0.82rem; background: #0f172a; color: #e2e8f0; padding: 16px; border-radius: 8px; overflow-x: auto; white-space: pre; line-height: 1.8; }
+  .tip { background: #eff6ff; border-left: 4px solid #2563eb; padding: 12px 16px; border-radius: 0 8px 8px 0; margin-top: 8px; font-size: 0.9rem; }
+  footer { text-align: center; color: #94a3b8; font-size: 0.8rem; margin-top: 32px; }
+</style>
+</head>
+<body>
+
+<h1>🥇 黃金 (XAUUSD) 交易虧損分析報告</h1>
+<p class="subtitle">資料來源：MT5 歷史截圖 · 共 23 筆已平倉交易 · 2026-07-28 分析</p>
+
+<div class="card">
+  <div class="stat-grid" id="stats"></div>
+</div>
+
+<h2>一、整體概況</h2>
+<div class="card">
+  <p>兩個時段表現差異極大：<strong>9 月大幅盈利</strong>，但 <strong>12 月 9 日單日幾乎抹平大部分利潤</strong>。虧損並非每筆都輸，而是集中在特定日子的幾筆大虧。</p>
+  <br>
+  <table>
+    <tr><th>時段</th><th>筆數</th><th>總盈虧</th></tr>
+    <tr><td>2025 年 9 月</td><td>11 筆</td><td class="pos" id="sep-pnl"></td></tr>
+    <tr><td>2025 年 12 月</td><td>12 筆</td><td class="neg" id="dec-pnl"></td></tr>
+  </table>
+</div>
+
+<h2>二、圖表分析</h2>
+
+<div class="card">
+  <h3 style="margin-bottom:8px;font-size:0.95rem;">累積盈虧曲線</h3>
+  <div class="chart-box tall"><canvas id="chartCum"></canvas></div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h3 style="margin-bottom:8px;font-size:0.95rem;">每筆交易盈虧</h3>
+    <div class="chart-box"><canvas id="chartBar"></canvas></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:8px;font-size:0.95rem;">勝率分布</h3>
+    <div class="chart-box"><canvas id="chartPie"></canvas></div>
+  </div>
+</div>
+
+<div class="grid2">
+  <div class="card">
+    <h3 style="margin-bottom:8px;font-size:0.95rem;">手數 vs 盈虧</h3>
+    <div class="chart-box"><canvas id="chartScatter"></canvas></div>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:8px;font-size:0.95rem;">9月 vs 12月 對比</h3>
+    <div class="chart-box"><canvas id="chartSession"></canvas></div>
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-bottom:8px;font-size:0.95rem;">12月9日 當日軌跡（主要虧損日）</h3>
+  <div class="chart-box tall"><canvas id="chartDec9"></canvas></div>
+</div>
+
+<h2>三、主要虧損原因</h2>
+<div class="card">
+  <div class="reason">
+    <span class="tag red">最致命</span><strong>1. 報復性加倉</strong>
+    <p>12/9 21:02 在 4220 做多 <strong>0.12 手</strong>（平常 0.02～0.04 手的 3～6 倍），虧損 <strong>-$135.66</strong>。價格逆向 11.3 點，小倉位只虧 ~$2/點，大倉位放大了 6 倍。典型「輸了想扳回來 → 加大手數 → 更大虧損」。</p>
+  </div>
+  <div class="reason">
+    <span class="tag red">嚴重</span><strong>2. 盈虧比失衡</strong>
+    <p>12 月盈利單平均 +$4～8，但虧損單有 -$24.68 和 -$135.66。贏小錢、輸大錢，一筆大虧抵掉多筆小贏。</p>
+  </div>
+  <div class="reason">
+    <span class="tag orange">明顯</span><strong>3. 止損過寬 / 無止損</strong>
+    <p>15:59 做空 4203→4215（逆勢 12.3 點）虧 -$24.68；21:02 做多 4220→4208.7（逆勢 11.3 點）虧 -$135.66。兩筆都是價格逆向 10+ 點才平倉。</p>
+  </div>
+  <div class="reason">
+    <span class="tag orange">明顯</span><strong>4. 過度交易</strong>
+    <p>12/9 一天內 11 筆交易，11:38～21:38 幾乎不停進出，情緒化決策增加。</p>
+  </div>
+  <div class="reason">
+    <span class="tag yellow">需注意</span><strong>5. 方向頻繁切換 & 手數不一致</strong>
+    <p>下午 mostly 做空，16:06 轉做多，21:02 又大倉做多。9 月手數從 0.18 到 1.08 大幅波動，大倉賺、小倉虧的模式不可持續。</p>
+  </div>
+</div>
+
+<h2>四、12月9日 交易時間線</h2>
+<div class="card">
+  <div class="timeline" id="timeline"></div>
+  <div class="tip">當日累計約 <strong>-$165</strong>，其中 <strong>82% 來自 0.12 手那一筆</strong>。</div>
+</div>
+
+<h2>五、對照當天 XAUUSD 價格走勢</h2>
+
+<div class="card">
+  <h3 style="margin-bottom:8px;font-size:0.95rem;">12/9 從你的成交價還原的價格路徑</h3>
+  <div class="chart-box tall"><canvas id="chartPrice"></canvas></div>
+  <p style="font-size:0.85rem;color:#64748b;margin-top:8px;">紅點＝做空相關價位 · 綠點＝做多相關價位 · 灰線＝當日大致走勢（由你的進出場價串起）</p>
+</div>
+
+<div class="card">
+  <h3 style="margin-bottom:10px;font-size:1rem;">📅 2025-12-09（主要虧損日）行情特徵</h3>
+  <table>
+    <tr><th>項目</th><th>數值</th></tr>
+    <tr><td>當日區間（約）</td><td>低 ~4171 / 高 ~4220 · 振幅約 <strong>45～50 美元</strong></td></tr>
+    <tr><td>收盤（約）</td><td>~4207～4212（收在區間中上）</td></tr>
+    <tr><td>大環境</td><td>金價在歷史高位附近震盪；市場關注阻力 ~4245、支撐 ~4170–4190</td></tr>
+    <tr><td>當日性質</td><td><strong>震盪日 + 午後急拉再回落</strong>，不是單邊趨勢日</td></tr>
+  </table>
+  <br>
+  <p><strong>你的操作 vs 價格（按時段）：</strong></p>
+  <table>
+    <tr><th>時段</th><th>價格在做什麼</th><th>你在做什麼</th><th>評價</th></tr>
+    <tr>
+      <td>11:38–13:25</td>
+      <td>在 4202～4204 窄幅來回</td>
+      <td>連續做空小倉，幾乎打平</td>
+      <td class="neg">區間內逆勢亂槍 · 手續費磨損</td>
+    </tr>
+    <tr>
+      <td>13:40–14:05</td>
+      <td>短暫下探到 ~4197</td>
+      <td>做空吃到回落，+$7.5 / +$8</td>
+      <td class="pos">方向對了，但賺太少就跑</td>
+    </tr>
+    <tr>
+      <td>15:09–15:59</td>
+      <td>從 ~4191 急拉到 ~4215+</td>
+      <td>仍堅持做空，被軋空 -$6 → -$24</td>
+      <td class="neg">趨勢已轉多，還逆勢扛單</td>
+    </tr>
+    <tr>
+      <td>16:06</td>
+      <td>延續強勢，~4213</td>
+      <td>終於轉做多，只賺 +$1.22</td>
+      <td class="neg">方向對了但倉位太小、出場太快</td>
+    </tr>
+    <tr>
+      <td>21:02</td>
+      <td>觸及當日高點附近 ~4220 後回落</td>
+      <td>用 <strong>0.12 手</strong> 追多在高點</td>
+      <td class="neg">買在當日最高區 = 追高失敗</td>
+    </tr>
+  </table>
+  <div class="tip" style="margin-top:12px;">
+    <strong>核心問題：</strong>上午在區間亂空 → 下午趨勢轉多卻繼續空 → 晚上在高點用大倉追多。
+    等於一天內「逆勢、順勢、追高」三種錯誤都犯了，最後一筆大倉把損失放大。
+  </div>
+</div>
+
+<div class="card">
+  <h3 style="margin-bottom:10px;font-size:1rem;">📅 2025-09-12 / 09-15（盈利日）為何反而賺？</h3>
+  <table>
+    <tr><th>日期</th><th>行情</th><th>你的做法</th><th>結果</th></tr>
+    <tr>
+      <td>9/12</td>
+      <td>區間震盪日（約 3630–3655，振幅 ~25）</td>
+      <td>先空後多，兩邊都做；手數較大（0.58–1.08）</td>
+      <td class="pos">運氣 + 區間來回都抓到 · 大倉放大盈利</td>
+    </tr>
+    <tr>
+      <td>9/15</td>
+      <td>強勢上漲日（創當時新高 ~3682）</td>
+      <td>亞洲早盤做空 3643→3635 吃到回檔</td>
+      <td class="pos">賣在日內回檔賺了，但整體日線是多頭（運氣成分大）</td>
+    </tr>
+  </table>
+  <div class="tip" style="margin-top:12px;">
+    <strong>對比結論：</strong>9 月賺大錢，很大程度是「大倉位 + 方向碰巧對」；12 月虧錢，是「方向反覆錯誤 + 在最差位置加大倉」。
+    兩天都缺乏「先判斷行情類型再決定做不做」的流程。
+  </div>
+</div>
+
+<h2>六、結合行情的具體建議</h2>
+<div class="card">
+  <div class="reason">
+    <span class="tag red">必做</span><strong>1. 先判斷「今天是趨勢日還是震盪日」再下單</strong>
+    <p>
+      · <strong>震盪日</strong>（像 12/9 上午、9/12）：高拋低吸，設好上下邊界；不要在中間來回追。<br>
+      · <strong>趨勢日</strong>（像 12/9 午後拉升、9/15 大漲）：只做順勢，逆勢單立刻止損，不要扛。<br>
+      · 判斷方法：開盤後 1～2 小時振幅 &lt; 10～15 點 → 偏向震盪；連續突破前高/前低並站穩 → 偏向趨勢。
+    </p>
+  </div>
+  <div class="reason">
+    <span class="tag red">必做</span><strong>2. 絕對不要在當日高點附近用大倉追多</strong>
+    <p>
+      12/9 的 -$135 就是買在 ~4220（當日最高區）。規則：<strong>價格離當日高點 5 點以內，禁止新開多單</strong>（除非突破後回踩確認）。
+      同理，離當日低點 5 點以內禁止新開空單。
+    </p>
+  </div>
+  <div class="reason">
+    <span class="tag orange">重要</span><strong>3. 方向一旦被打臉，立刻換思路，不要「空→空→空→突然大倉多」</strong>
+    <p>
+      15:59 空單被軋虧 -$24 後，正確動作是：<strong>停手 30 分鐘、重畫支撐阻力</strong>，而不是 16:06 小倉試多、21:02 再大倉追多。
+      建議：同一方向連虧 2 筆 → 當日該方向禁止再開。
+    </p>
+  </div>
+  <div class="reason">
+    <span class="tag orange">重要</span><strong>4. 震盪時段少做、趨勢確認後才放大（而且放大要有上限）</strong>
+    <p>
+      你 11:38–13:25 的窄幅來回幾乎沒賺，卻消耗心力。建議：振幅未打開前只用最小手數，或乾脆不做。
+      趨勢確認後最多用「平時 2 倍」手數，<strong>永遠不要一次跳到 6 倍</strong>。
+    </p>
+  </div>
+  <div class="reason">
+    <span class="tag yellow">建議</span><strong>5. 黃金高位時期，優先做「回檔買入」而非「追突破」</strong>
+    <p>
+      12 月金價已在歷史高位附近震盪（阻力 ~4245）。這種環境追高很容易假突破回落。
+      較穩做法：等回落到支撐（當日如 4190～4200 區）再輕倉做多，而不是在 4220 追。
+    </p>
+  </div>
+  <div class="reason">
+    <span class="tag yellow">建議</span><strong>6. 每筆進場前寫下三句話（30 秒）</strong>
+    <p>
+      ① 今天是震盪還是趨勢？　② 我做多/空的理由是什麼價位？　③ 錯了在哪一價止損？<br>
+      寫不出來 → 不下單。這能挡住 12/9 那種「越做越亂」的連鎖反應。
+    </p>
+  </div>
+</div>
+
+<div class="card" style="background:#0f172a;color:#e2e8f0;">
+  <h3 style="margin-bottom:10px;font-size:1rem;color:#fff;">一句話總結</h3>
+  <p>12/9 金價其實給了你機會（午後上漲、晚間回落），但你<strong>在該空的時候扛空、在該觀望的高點用大倉追多</strong>——虧損主因不是「看不懂金價」，而是<strong>沒有配合行情類型的交易規則</strong>。</p>
+</div>
+
+<footer>可將此頁截圖或複製內容貼到 Google 文件分享給朋友 · 價格數據為日線公開行情 + 你的成交價還原，與券商點差可能略有差異</footer>
+
+<footer>可將此頁截圖或複製內容貼到 Google 文件分享給朋友</footer>
+
+<script>
+const trades = [
+  {date:"2025-09-12",time:"13:18",dir:"Sell",lots:1.08,pnl:222.48,session:"2025-09"},
+  {date:"2025-09-12",time:"13:29",dir:"Sell",lots:1.08,pnl:181.44,session:"2025-09"},
+  {date:"2025-09-12",time:"13:29",dir:"Sell",lots:0.18,pnl:-49.50,session:"2025-09"},
+  {date:"2025-09-12",time:"13:47",dir:"Sell",lots:0.58,pnl:5.22,session:"2025-09"},
+  {date:"2025-09-12",time:"14:47",dir:"Sell",lots:0.58,pnl:-6.38,session:"2025-09"},
+  {date:"2025-09-12",time:"15:37",dir:"Sell",lots:0.28,pnl:8.12,session:"2025-09"},
+  {date:"2025-09-12",time:"16:26",dir:"Sell",lots:0.58,pnl:29.00,session:"2025-09"},
+  {date:"2025-09-12",time:"18:18",dir:"Buy",lots:0.58,pnl:173.42,session:"2025-09"},
+  {date:"2025-09-12",time:"18:18",dir:"Buy",lots:0.58,pnl:296.38,session:"2025-09"},
+  {date:"2025-09-15",time:"03:40",dir:"Buy",lots:0.28,pnl:-0.84,session:"2025-09"},
+  {date:"2025-09-15",time:"08:01",dir:"Sell",lots:0.28,pnl:215.88,session:"2025-09"},
+  {date:"2025-12-08",time:"15:14",dir:"Sell",lots:0.02,pnl:-0.22,session:"2025-12"},
+  {date:"2025-12-09",time:"11:38",dir:"Sell",lots:0.04,pnl:-0.12,session:"2025-12"},
+  {date:"2025-12-09",time:"11:57",dir:"Sell",lots:0.04,pnl:-1.04,session:"2025-12"},
+  {date:"2025-12-09",time:"13:25",dir:"Sell",lots:0.02,pnl:-0.14,session:"2025-12"},
+  {date:"2025-12-09",time:"13:40",dir:"Sell",lots:0.02,pnl:7.52,session:"2025-12"},
+  {date:"2025-12-09",time:"14:05",dir:"Sell",lots:0.02,pnl:8.06,session:"2025-12"},
+  {date:"2025-12-09",time:"15:09",dir:"Sell",lots:0.02,pnl:-6.40,session:"2025-12"},
+  {date:"2025-12-09",time:"15:59",dir:"Sell",lots:0.02,pnl:-24.68,session:"2025-12"},
+  {date:"2025-12-09",time:"16:06",dir:"Buy",lots:0.02,pnl:1.22,session:"2025-12"},
+  {date:"2025-12-09",time:"21:02",dir:"Buy",lots:0.12,pnl:-135.66,session:"2025-12"},
+  {date:"2025-12-09",time:"21:02",dir:"Buy",lots:0.02,pnl:-16.10,session:"2025-12"},
+  {date:"2025-12-09",time:"21:38",dir:"Buy",lots:0.06,pnl:2.22,session:"2025-12"},
+];
+
+const pnls = trades.map(t => t.pnl);
+const wins = pnls.filter(p => p > 0);
+const losses = pnls.filter(p => p < 0);
+const total = pnls.reduce((a,b)=>a+b,0);
+const sepPnl = trades.filter(t=>t.session==="2025-09").reduce((a,t)=>a+t.pnl,0);
+const decPnl = trades.filter(t=>t.session==="2025-12").reduce((a,t)=>a+t.pnl,0);
+const cum = pnls.reduce((acc,p)=>{acc.push((acc.at(-1)||0)+p);return acc;},[]);
+const winRate = (wins.length/pnls.length*100).toFixed(0);
+const avgWin = (wins.reduce((a,b)=>a+b,0)/wins.length).toFixed(1);
+const avgLoss = (losses.reduce((a,b)=>a+b,0)/losses.length).toFixed(1);
+const pf = (wins.reduce((a,b)=>a+b,0)/Math.abs(losses.reduce((a,b)=>a+b,0))).toFixed(2);
+
+document.getElementById("stats").innerHTML = [
+  {v:`$${total>=0?"+":""}${total.toFixed(0)}`,l:"總盈虧",c:total>=0?"pos":"neg"},
+  {v:`${winRate}%`,l:"勝率"},
+  {v:`$${avgWin}`,l:"平均盈利",c:"pos"},
+  {v:`$${avgLoss}`,l:"平均虧損",c:"neg"},
+  {v:pf,l:"盈虧比"},
+  {v:`$${Math.min(...pnls).toFixed(0)}`,l:"最大虧損",c:"neg"},
+].map(s=>`<div class="stat"><div class="val ${s.c||''}">${s.v}</div><div class="lbl">${s.l}</div></div>`).join("");
+
+document.getElementById("sep-pnl").textContent = `$${sepPnl>=0?"+":""}${sepPnl.toFixed(2)}`;
+document.getElementById("dec-pnl").textContent = `$${decPnl>=0?"+":""}${decPnl.toFixed(2)}`;
+
+const dec9 = trades.filter(t=>t.date==="2025-12-09");
+const dec9Cum = dec9.map(t=>t.pnl).reduce((acc,p)=>{acc.push((acc.at(-1)||0)+p);return acc;},[]);
+document.getElementById("timeline").textContent = dec9.map(t=>{
+  const s = t.pnl>=0?"+":"";
+  const mark = Math.abs(t.pnl)>20?" ← ⚠️":"";
+  return `${t.time}  ${t.dir.padEnd(4)} ${t.lots}手  ${s}$${t.pnl.toFixed(2)}${mark}`;
+}).join("\n");
+
+const chartDefaults = { responsive:true, maintainAspectRatio:false, plugins:{legend:{labels:{font:{size:11}}}} };
+
+new Chart(document.getElementById("chartCum"), {
+  type:"line",
+  data:{ labels: pnls.map((_,i)=>i+1), datasets:[{ label:"累積盈虧 ($)", data:cum, borderColor:"#2563eb", backgroundColor:"rgba(37,99,235,0.1)", fill:true, tension:0.3, pointRadius:4 }] },
+  options:{ ...chartDefaults, scales:{ y:{ grid:{color:"#f1f5f9"}}, x:{ title:{display:true,text:"交易序號"}} } }
+});
+
+new Chart(document.getElementById("chartBar"), {
+  type:"bar",
+  data:{ labels: pnls.map((_,i)=>"#"+(i+1)), datasets:[{ label:"盈虧 ($)", data:pnls, backgroundColor:pnls.map(p=>p>=0?"#22c55e":"#ef4444") }] },
+  options:{ ...chartDefaults, plugins:{...chartDefaults.plugins, legend:{display:false}} }
+});
+
+new Chart(document.getElementById("chartPie"), {
+  type:"doughnut",
+  data:{ labels:[`盈利 ${wins.length}筆`,`虧損 ${losses.length}筆`], datasets:[{ data:[wins.length,losses.length], backgroundColor:["#22c55e","#ef4444"] }] },
+  options: chartDefaults
+});
+
+new Chart(document.getElementById("chartScatter"), {
+  type:"scatter",
+  data:{ datasets:[{ label:"交易", data:trades.map((t,i)=>({x:t.lots,y:t.pnl})), backgroundColor:pnls.map(p=>p>=0?"#22c55e":"#ef4444"), pointRadius:7 }] },
+  options:{ ...chartDefaults, scales:{ x:{ title:{display:true,text:"手數 (Lots)"}}, y:{ title:{display:true,text:"盈虧 ($)"}} } }
+});
+
+new Chart(document.getElementById("chartSession"), {
+  type:"bar",
+  data:{ labels:["2025-09","2025-12"], datasets:[{ label:"總盈虧 ($)", data:[sepPnl,decPnl], backgroundColor:[sepPnl>=0?"#22c55e":"#ef4444", decPnl>=0?"#22c55e":"#ef4444"] }] },
+  options:{ ...chartDefaults, plugins:{...chartDefaults.plugins, legend:{display:false}} }
+});
+
+new Chart(document.getElementById("chartDec9"), {
+  type:"line",
+  data:{ labels: dec9.map(t=>`${t.time}\n${t.dir} ${t.lots}`), datasets:[{ label:"當日累積 ($)", data:dec9Cum, borderColor:"#ef4444", backgroundColor:"rgba(239,68,68,0.1)", fill:true, tension:0.3, pointRadius:5 }] },
+  options:{ ...chartDefaults, scales:{ x:{ ticks:{font:{size:9}} } } }
+});
+
+// Dec 9 price path from trade prices
+const pricePath = [
+  {t:"11:38", p:4203.43, dir:"Sell"},
+  {t:"11:57", p:4203.80, dir:"Sell"},
+  {t:"13:25", p:4202.33, dir:"Sell"},
+  {t:"13:40", p:4200.85, dir:"Sell"},
+  {t:"13:40↓", p:4197.09, dir:"Sell"},
+  {t:"14:05", p:4201.17, dir:"Sell"},
+  {t:"14:05↓", p:4197.14, dir:"Sell"},
+  {t:"15:09", p:4191.61, dir:"Sell"},
+  {t:"15:09↑", p:4194.81, dir:"Sell"},
+  {t:"15:59", p:4203.08, dir:"Sell"},
+  {t:"15:59↑", p:4215.42, dir:"Sell"},
+  {t:"16:06", p:4213.50, dir:"Buy"},
+  {t:"21:02", p:4220.00, dir:"Buy"},
+  {t:"21:02↓", p:4208.70, dir:"Buy"},
+  {t:"21:38", p:4208.97, dir:"Buy"},
+];
+new Chart(document.getElementById("chartPrice"), {
+  type:"line",
+  data:{
+    labels: pricePath.map(x=>x.t),
+    datasets:[{
+      label:"價格路徑 ($)",
+      data: pricePath.map(x=>x.p),
+      borderColor:"#64748b",
+      backgroundColor:"rgba(100,116,139,0.08)",
+      fill:true,
+      tension:0.25,
+      pointRadius:6,
+      pointBackgroundColor: pricePath.map(x=>x.dir==="Buy"?"#22c55e":"#ef4444")
+    }]
+  },
+  options:{
+    ...chartDefaults,
+    plugins:{
+      ...chartDefaults.plugins,
+      annotation: undefined,
+      tooltip:{ callbacks:{ label: ctx => `$${ctx.parsed.y} (${pricePath[ctx.dataIndex].dir})` } }
+    },
+    scales:{
+      y:{ title:{display:true,text:"XAUUSD 價格"}, min:4188, max:4225 },
+      x:{ ticks:{font:{size:9}, maxRotation:45} }
+    }
+  }
+});
+</script>
+</body>
+</html>
